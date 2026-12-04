@@ -1,3 +1,4 @@
+
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -8,39 +9,49 @@ metadata:
 spec:
   replicas: 2
   revisionHistoryLimit: 5
+
   selector:
     matchLabels:
       app: my-app
+
   strategy:
     type: RollingUpdate
     rollingUpdate:
       maxSurge: 1
       maxUnavailable: 0
+
   template:
     metadata:
       labels:
+        app: my-app
         app.kubernetes.io/name: my-app
+
     spec:
       terminationGracePeriodSeconds: 30
+
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
+
       containers:
         - name: my-app
           image: asia-south1-docker.pkg.dev/internal-sandbox-446612/interns-poc-repo/my-app:latest
           imagePullPolicy: IfNotPresent
+
           ports:
             - name: http
               containerPort: 8080
               protocol: TCP
+
           env:
             - name: NODE_ENV
               value: production
             - name: PORT
               value: "8080"
+
           readinessProbe:
             httpGet:
               path: /health
@@ -49,6 +60,7 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 2
             failureThreshold: 3
+
           livenessProbe:
             httpGet:
               path: /health
@@ -57,6 +69,7 @@ spec:
             periodSeconds: 20
             timeoutSeconds: 2
             failureThreshold: 3
+
           resources:
             requests:
               cpu: 100m
@@ -64,15 +77,18 @@ spec:
             limits:
               cpu: 500m
               memory: 512Mi
+
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
               drop:
                 - ALL
+
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+
       volumes:
         - name: tmp
           emptyDir: {}
