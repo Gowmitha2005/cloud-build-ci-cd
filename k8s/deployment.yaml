@@ -4,14 +4,13 @@ metadata:
   name: my-app
   namespace: production
   labels:
-    app.kubernetes.io/name: my-app
+    app: my-app
 spec:
   replicas: 2
   revisionHistoryLimit: 5
   selector:
     matchLabels:
       app: my-app
-      app.kubernetes.io/name: my-app
   strategy:
     type: RollingUpdate
     rollingUpdate:
