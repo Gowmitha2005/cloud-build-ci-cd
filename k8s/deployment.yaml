@@ -10,6 +10,7 @@ spec:
   revisionHistoryLimit: 5
   selector:
     matchLabels:
+      app: my-app
       app.kubernetes.io/name: my-app
   strategy:
     type: RollingUpdate
