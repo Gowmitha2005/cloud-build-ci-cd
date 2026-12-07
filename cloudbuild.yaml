@@ -1,42 +1,84 @@
 steps:
-  # Run the Node.js unit tests.
-  - name: node:22-alpine
-    entrypoint: sh
+  # Step 1: Run Node.js unit tests
+  - name: 'node:22-alpine'
+    entrypoint: 'sh'
     args:
-      - -c
+      - '-c'
       - |
         npm install --no-audit --no-fund
         npm test
 
-  # Build the container image.
-  - name: gcr.io/cloud-builders/docker
+  # Step 2: Build Docker image
+  - name: 'gcr.io/cloud-builders/docker'
     args:
-      - build
-      - --tag=asia-south1-docker.pkg.dev/$PROJECT_ID/interns-poc-repo/my-app:$SHORT_SHA
-      - .
+      - 'build'
+      - '--tag=asia-south1-docker.pkg.dev/$PROJECT_ID/interns-poc-repo/my-app:$SHORT_SHA'
+      - '.'
 
-  # Push the image to Artifact Registry.
-  - name: gcr.io/cloud-builders/docker
+  # Step 3: Push Docker image to Artifact Registry
+  - name: 'gcr.io/cloud-builders/docker'
     args:
-      - push
-      - asia-south1-docker.pkg.dev/$PROJECT_ID/interns-poc-repo/my-app:$SHORT_SHA
+      - 'push'
+      - 'asia-south1-docker.pkg.dev/$PROJECT_ID/interns-poc-repo/my-app:$SHORT_SHA'
 
-  # Deploy the image to the existing zonal GKE cluster.
-  - name: gcr.io/cloud-builders/gke-deploy
+  # Step 4: Authenticate with the existing GKE cluster
+  - name: 'gcr.io/cloud-builders/kubectl'
     args:
-      - run
-      - --filename=k8s
-      - --image=asia-south1-docker.pkg.dev/$PROJECT_ID/interns-poc-repo/my-app:$SHORT_SHA
-      - --location=asia-south1-a
-      - --cluster=gowmitha-ingress
-      - --project=$PROJECT_ID
-      - --namespace=production
-      - --app=my-app
-      - --version=$SHORT_SHA
-      - --timeout=5m
+      - 'get'
+      - 'nodes'
+    env:
+      - 'CLOUDSDK_COMPUTE_ZONE=asia-south1-a'
+      - 'CLOUDSDK_CONTAINER_CLUSTER=gowmitha-ingress'
 
+  # Step 5: Apply Kubernetes Deployment manifest
+  - name: 'gcr.io/cloud-builders/kubectl'
+    args:
+      - 'apply'
+      - '-f'
+      - 'k8s/deployment.yaml'
+      - '--namespace=production'
+    env:
+      - 'CLOUDSDK_COMPUTE_ZONE=asia-south1-a'
+      - 'CLOUDSDK_CONTAINER_CLUSTER=gowmitha-ingress'
+
+  # Step 6: Update Deployment with the newly built image
+  - name: 'gcr.io/cloud-builders/kubectl'
+    args:
+      - 'set'
+      - 'image'
+      - 'deployment/my-app'
+      - 'my-app=asia-south1-docker.pkg.dev/$PROJECT_ID/interns-poc-repo/my-app:$SHORT_SHA'
+      - '--namespace=production'
+    env:
+      - 'CLOUDSDK_COMPUTE_ZONE=asia-south1-a'
+      - 'CLOUDSDK_CONTAINER_CLUSTER=gowmitha-ingress'
+
+  # Step 7: Apply Kubernetes Service manifest
+  - name: 'gcr.io/cloud-builders/kubectl'
+    args:
+      - 'apply'
+      - '-f'
+      - 'k8s/service.yaml'
+      - '--namespace=production'
+    env:
+      - 'CLOUDSDK_COMPUTE_ZONE=asia-south1-a'
+      - 'CLOUDSDK_CONTAINER_CLUSTER=gowmitha-ingress'
+
+  # Step 8: Wait for Deployment rollout
+  - name: 'gcr.io/cloud-builders/kubectl'
+    args:
+      - 'rollout'
+      - 'status'
+      - 'deployment/my-app'
+      - '--namespace=production'
+      - '--timeout=300s'
+    env:
+      - 'CLOUDSDK_COMPUTE_ZONE=asia-south1-a'
+      - 'CLOUDSDK_CONTAINER_CLUSTER=gowmitha-ingress'
+
+# Publish the built image
 images:
-  - asia-south1-docker.pkg.dev/$PROJECT_ID/interns-poc-repo/my-app:$SHORT_SHA
+  - 'asia-south1-docker.pkg.dev/$PROJECT_ID/interns-poc-repo/my-app:$SHORT_SHA'
 
 timeout: 1200s
 
